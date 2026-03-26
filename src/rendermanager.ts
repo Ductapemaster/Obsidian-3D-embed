@@ -33,7 +33,7 @@ export function getRenderer(blockId: string, instanceId: string, el: HTMLElement
 
 const disposingRenderers = new Set<string>(); // Track renderers currently being disposed
 
-function disposeRenderer(blockId: string, instanceId: string) {
+export function disposeRenderer(blockId: string, instanceId: string) {
     const blockRenderers = rendererPool.get(blockId);
     if (!blockRenderers) return;
 

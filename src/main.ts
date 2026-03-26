@@ -5,6 +5,7 @@ import { ThreeJSRendererChild, getUniqueId, getRenderer } from './rendermanager'
 import { initializeThreeJsScene } from './threejsScene';
 import { ThreeD_Embed_Command } from './commands/embedCodeblock'
 import { ThreeD_Embed_Grid_Command } from './commands/embedGridCodeblock'
+import { ModelFileView, MODEL_FILE_VIEW_TYPE, SUPPORTED_EXTENSIONS } from './fileView'
 
 export default class ThreeJSPlugin extends Plugin {
     settings: ThreeDEmbedSettings;
@@ -29,6 +30,10 @@ export default class ThreeJSPlugin extends Plugin {
         // register commands
         ThreeD_Embed_Command(this)
         ThreeD_Embed_Grid_Command(this)
+
+        // register file view for supported 3D model extensions
+        this.registerView(MODEL_FILE_VIEW_TYPE, (leaf) => new ModelFileView(leaf, this));
+        this.registerExtensions(SUPPORTED_EXTENSIONS, MODEL_FILE_VIEW_TYPE);
 
         const data = await this.loadData(); //delete version from data.json to trigger modal again
         if (!data) {

@@ -10,7 +10,7 @@ import { applyCameraSettings } from './applyConfig'
 import { loadModels } from './loadModelType'
 import { loadLights } from './loadLightType'
 
-export async function initializeThreeJsScene(plugin: ThreeJSPlugin, el: HTMLElement, config: any, setting_width: number, setting_width_percentage: number, setting_height: number, setting_alignment: string, ctx: any, renderer: THREE.WebGLRenderer, grid: boolean, scissor: boolean, jic_gridSettings?: any) {
+export async function initializeThreeJsScene(plugin: ThreeJSPlugin, el: HTMLElement, config: any, setting_width: number, setting_width_percentage: number, setting_height: number, setting_alignment: string, ctx: any, renderer: THREE.WebGLRenderer, grid: boolean, scissor: boolean, jic_gridSettings?: any, isFileView?: boolean, preResolvedModelPaths?: Record<string, string>) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -55,7 +55,7 @@ export async function initializeThreeJsScene(plugin: ThreeJSPlugin, el: HTMLElem
             const camera = setCameraMode(!!cellData.camera?.orthographic, setting_width, setting_height, scene);
             setupHDRIBackground(cellData, plugin, scene, renderer)
             const lightsArray = setupLightsArray(cellData, plugin, scene, camera);
-            const modelArray = await setupModelsArray(cellData, plugin, scene);
+            const modelArray = await setupModelsArray(cellData, plugin, scene, preResolvedModelPaths);
             setupGroundShadows(cellData, scene)
             const orbit = setupOrbitControls(cellData, camera, renderer, plugin, scissor);
             applyCameraSettings(camera, cellData, orbit);
@@ -250,8 +250,8 @@ export async function initializeThreeJsScene(plugin: ThreeJSPlugin, el: HTMLElem
 
         let width = setting_width;
         let height: number;
-        let widthPercentage;
-        let alignment;
+        let widthPercentage: number;
+        let alignment: string;
 
         if (config.renderBlock) {
             if (config.renderBlock.alignment) {
@@ -287,20 +287,20 @@ export async function initializeThreeJsScene(plugin: ThreeJSPlugin, el: HTMLElem
         setupHDRIBackground(config, plugin, scene, renderer)
         const orbit = setupOrbitControls(config, camera, renderer, plugin, scissor);
         applyCameraSettings(camera, config, orbit);
-        const modelArray = await setupModelsArray(config, plugin, scene);
+        const modelArray = await setupModelsArray(config, plugin, scene, preResolvedModelPaths);
         setupGroundShadows(config, scene)
         const parentGroup = setupParentGroup(scene, modelArray, lightsArray);
 
         if (config.scene && config.scene.showGuiOverlay && !grid) {
             axesHelper ??= new THREE.AxesHelper(10);
             gridHelper ??= new THREE.GridHelper(10, 10);
-            gui2(plugin, el, scene, axesHelper, gridHelper, orbit, camera, renderer, ctx, modelArray, config)
+            gui2(plugin, el, scene, axesHelper, gridHelper, orbit, camera, renderer, ctx, modelArray, config, isFileView ?? false)
         } else if (grid && config.scene.showGuiOverlay) {
             new Notice(`GUI cannot be shown for 3D grid cells\nOne of your grid cells has the scene -> showGuiOverlay set to true`, 8000);
         }
 
         const onResize = () => {
-            const container = findContainerElement(el);
+            const container = isFileView ? el : findContainerElement(el);
             if (!container) return;
 
             const containerWidth = container.clientWidth;
@@ -313,11 +313,14 @@ export async function initializeThreeJsScene(plugin: ThreeJSPlugin, el: HTMLElem
             if (typeof setting_height === "string" && setting_height === "auto") {
                 height = newWidth;
             }
+            if (isFileView) {
+                height = container.clientHeight;
+            }
             const align = alignment || "center";
 
             // Apply style directly to your block container
             const parent = el.parentElement;
-            if (parent && !grid) {
+            if (parent && !grid && !isFileView) {
                 parent.style.display = "flex";
                 if (widthPercentage == 1) {
                     parent.style.justifyContent = "center";
@@ -328,6 +331,9 @@ export async function initializeThreeJsScene(plugin: ThreeJSPlugin, el: HTMLElem
             }
 
             el.style.width = `${newWidth}px`;
+            if (isFileView) {
+                el.style.height = `${height}px`;
+            }
 
             renderer.setSize(newWidth, height);
             camera.aspect = newWidth / height;
@@ -335,8 +341,8 @@ export async function initializeThreeJsScene(plugin: ThreeJSPlugin, el: HTMLElem
         };
 
         const resizeObserver = new ResizeObserver(onResize);
-        const container = findContainerElement(el);
-        if (container) resizeObserver.observe(container);
+        const observeTarget = isFileView ? el : findContainerElement(el);
+        if (observeTarget) resizeObserver.observe(observeTarget);
 
         const animate = () => {
             if (renderer.getContext().isContextLost()) { return }
@@ -424,11 +430,11 @@ function setupBaseScene(data: any, plugin: ThreeJSPlugin) {
     return { scene, axesHelper, gridHelper };
 }
 
-async function setupModelsArray(data: any, plugin: ThreeJSPlugin, scene: THREE.Scene) {
+async function setupModelsArray(data: any, plugin: ThreeJSPlugin, scene: THREE.Scene, preResolvedModelPaths?: Record<string, string>) {
     const modelArray: THREE.Object3D[] = [];
     if (Array.isArray(data.models)) {
         for (const model of data.models) {
-            const pathToModel = (() => {
+            const pathToModel = preResolvedModelPaths?.[model.name] ?? (() => {
                 const path = plugin.app.metadataCache.getFirstLinkpathDest(
                     getLinkpath(model.name),
                     model.name

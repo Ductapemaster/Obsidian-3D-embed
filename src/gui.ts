@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import ThreeJSPlugin from './main';
 
-export function gui2(plugin: ThreeJSPlugin, el: HTMLElement, scene: THREE.Scene, axesHelper: THREE.AxesHelper, gridHelper: THREE.GridHelper, orbit: OrbitControls, camera: THREE.Camera, renderer: THREE.Renderer, ctx: any, modelArr: any, config: any) {
+export function gui2(plugin: ThreeJSPlugin, el: HTMLElement, scene: THREE.Scene, axesHelper: THREE.AxesHelper, gridHelper: THREE.GridHelper, orbit: OrbitControls, camera: THREE.Camera, renderer: THREE.Renderer, ctx: any, modelArr: any, config: any, isFileView: boolean = false) {
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     let selectedGroup: THREE.Group | null = null;
@@ -155,7 +155,12 @@ export function gui2(plugin: ThreeJSPlugin, el: HTMLElement, scene: THREE.Scene,
     let applyReload = document.createElement('button');
     applyReload.addClass("ThreeD_embed_reload")
     applyReload.innerText = "✔"
-    applyReload.title = "Permanentally save all your modifications to the scene"
+    if (isFileView) {
+        applyReload.disabled = true;
+        applyReload.title = "Settings are saved via the sidecar .json file alongside your model";
+    } else {
+        applyReload.title = "Permanentally save all your modifications to the scene";
+    }
     footer.appendChild(applyReload)
 
     //color input
